@@ -107,7 +107,7 @@ function App() {
     const data = Object.fromEntries(new FormData(form).entries());
 
     try {
-      const response = await fetch("http://localhost:5000/api/contact", {
+      const response = await fetch("https://future-fs-01-xiaj.onrender.com/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
@@ -344,7 +344,7 @@ function App() {
       <span>Agile</span>
 
       <span>Problem Solving</span>
-      
+
     </div>
   </div>
 </section>
