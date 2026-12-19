@@ -14,7 +14,7 @@ const PROFILE = {
   location: "Rajkot, Gujarat, India",
   email: "Shamirsaiyad0875@gmail.com",
   github: "https://github.com/shamir0513",
-  linkedin: "www.linkedin.com/in/shamir-bukhari-876324370",
+  linkedin: "https://www.linkedin.com/in/shamir-bukhari-876324370",
   resume: "/resume.pdf"
 };
 
@@ -90,7 +90,19 @@ const experience = [
 function App() {
   const [dark, setDark] = useState(true);
   const [menu, setMenu] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [state, setState] = useState("idle");
+  const [error, setError] = useState("");
+  const busy = state === "sending";
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+  useEffect(() => {
+    if (!siteKey) return;
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    script.async = true;
+    script.onerror = () => setError("Verification unavailable. Please email me directly.");
+    document.head.appendChild(script);
+    return () => script.remove();
+  }, [siteKey]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -104,20 +116,32 @@ function App() {
   const submitContact = async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
-    const data = Object.fromEntries(new FormData(form).entries());
-
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(form));
+    data.token = data["cf-turnstile-response"];
+    if (siteKey && !data.token) return setError("Complete the verification first, or email me directly.");
+    const base = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:5000" : "https://future-fs-01-xiaj.onrender.com");
+    setState("sending");
+    setError("");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 35000);
     try {
-      const response = await fetch("https://future-fs-01-xiaj.onrender.com/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
+      const response = await fetch(base.replace(/\/$/, "") + "/api/contact", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data), signal: controller.signal
       });
-      if (!response.ok) throw new Error("Request failed");
-      setSent(true);
+      if (response.status === 429) throw Error("Please wait 10 minutes before retrying.");
+      if (response.status === 400) throw Error("Check your name, email and message.");
+      if (response.status === 403) throw Error("Verification failed. Refresh the page or email me directly.");
+      if (!response.ok || (await response.json()).success !== true) throw Error();
       form.reset();
-    } catch {
-      setSent(true);
-      form.reset();
+      setState("sent");
+    } catch (err) {
+      setState("failed");
+      setError(err.name === "Error" && err.message || "I couldn’t confirm delivery. Please retry or email me directly.");
+    } finally {
+      clearTimeout(timer);
+      if (siteKey) window.turnstile?.reset();
     }
   };
 
@@ -392,12 +416,20 @@ function App() {
             <p>Whether it's an internship opportunity, collaboration or project idea, feel free to reach out.</p>
             <a href={`mailto:${PROFILE.email}`} className="email-link">{PROFILE.email}</a>
           </div>
-          <form className="contact-form" onSubmit={submitContact}>
-            <label>Name<input name="name" required placeholder="Your name"/></label>
-            <label>Email<input name="email" type="email" required placeholder="you@example.com"/></label>
-            <label>Message<textarea name="message" rows="5" required placeholder="Tell me about it..."></textarea></label>
-            <button className="primary" type="submit">{sent ? <><CheckCircle2 size={18}/> Message prepared</> : <><Send size={17}/> Send Message</>}</button>
-            {sent && <small className="form-note">If the backend is not configured yet, connect the contact endpoint in <code>frontend/src/main.jsx</code>.</small>}
+          <form className="contact-form" onSubmit={submitContact} aria-busy={busy}
+            onInput={() => { if (!busy) { setState("idle"); setError(""); } }}>
+            <label>Name<input name="name" required maxLength={80} readOnly={busy} placeholder="Your name"/></label>
+            <label>Email<input name="email" type="email" required maxLength={254} readOnly={busy} placeholder="you@example.com"/></label>
+            <label>Message<textarea name="message" rows="5" required maxLength={4000} readOnly={busy} placeholder="Tell me about it..."/></label>
+            <input hidden name="website" tabIndex={-1} autoComplete="off"/>
+            {siteKey && <div className="cf-turnstile" data-sitekey={siteKey} data-size="flexible"/>}
+            <button className="primary" disabled={busy} type="submit">
+              <Send size={17}/> {busy ? "Sending…" : state === "failed" ? "Try again" : "Send Message"}
+            </button>
+            <div role="status" className="form-note">
+              {error || (state === "sent" && <><CheckCircle2 size={16}/> Thanks! Your message was accepted for delivery.</>)}
+            </div>
+            <small className="form-note">Your details are stored to respond to your enquiry. You can also email me directly.</small>
           </form>
         </section>
       </main>
@@ -412,3 +444,4 @@ function App() {
 }
 
 createRoot(document.getElementById("root")).render(<App />);
+
