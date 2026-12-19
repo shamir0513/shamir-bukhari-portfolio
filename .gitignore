@@ -3,3 +3,9 @@ dist/
 .env
 .DS_Store
 .vscode/
+
+*.zip
+*.sqlite*
+.env.*
+!.env.example
+
