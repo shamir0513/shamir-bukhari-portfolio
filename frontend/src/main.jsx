@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import {
   ArrowUpRight, Github, Linkedin, Mail, MapPin, Download, Menu, X,
   Sun, Moon, Code2, Database, Globe, Terminal, ExternalLink, Send,
@@ -87,7 +87,7 @@ const experience = [
   }
 ];
 
-function App() {
+export default function App() {
   const [dark, setDark] = useState(true);
   const [menu, setMenu] = useState(false);
   const [state, setState] = useState("idle");
@@ -443,5 +443,9 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+if (!import.meta.env.SSR) {
+  const root = document.getElementById("root");
+  if (root.hasChildNodes()) hydrateRoot(root, <App />);
+  else createRoot(root).render(<App />);
+}
 

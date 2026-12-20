@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/main.jsx --outDir node_modules/.portfolio-ssr --emptyOutDir && node prerender.mjs",
     "preview": "vite preview",
     "test": "npm run build && node --test"
   },

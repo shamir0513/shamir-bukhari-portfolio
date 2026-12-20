@@ -1,12 +1,15 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {JSDOM} from "jsdom";
-import {readdirSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 import {createApp} from "../backend/server.js";
 import {setTimeout as wait} from "node:timers/promises";
 
 test("built React form through Express and SQLite, failure then retry", async t=>{
-  const {window}=new JSDOM('<div id="root"></div>',{url:"http://localhost:4173"});
+  const {window}=new JSDOM(readFileSync("dist/index.html","utf8"),{url:"http://localhost:4173"});
+  assert.ok(window.document.querySelector("#root form"));
+  assert.equal(window.document.querySelector("link[rel=canonical]").href,"https://shamirbukhari.vercel.app/");
+  assert.equal(JSON.parse(window.document.querySelector('script[type="application/ld+json"]').textContent).mainEntity.name,"Shamir Bukhari");
   const nativeFetch=global.fetch;
   const app=createApp({DB_PATH:":memory:",EMAIL_USER:"me@example.org",EMAIL_PASS:"test",
     CONTACT_TO:"me@example.org"},async()=>{ if(fail)throw Error("offline") });
